@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: patima-postgres
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - patima-postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  silo1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: patima-silo-1
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+
+      ConnectionStrings__OrleansStorage: >-
+        Host=postgres;Port=5432;Database=patima_orleans;
+        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+
+      Orleans__ClusterId: ${ORLEANS_CLUSTER_ID}
+      Orleans__ServiceId: ${ORLEANS_SERVICE_ID}
+      Orleans__SiloPort: "11111"
+      Orleans__GatewayPort: "30000"
+
+    ports:
+      - "5001:8080"
+
+  silo2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: patima-silo-2
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+
+      ConnectionStrings__OrleansStorage: >-
+        Host=postgres;Port=5432;Database=patima_orleans;
+        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+
+      Orleans__ClusterId: ${ORLEANS_CLUSTER_ID}
+      Orleans__ServiceId: ${ORLEANS_SERVICE_ID}
+      Orleans__SiloPort: "11111"
+      Orleans__GatewayPort: "30000"
+
+    ports:
+      - "5002:8080"
+
+volumes:
+  patima-postgres-data:
